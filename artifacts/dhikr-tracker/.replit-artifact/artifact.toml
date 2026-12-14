@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Dhikr Tracker"
+description = "A personal dhikr tracking web app for logging daily recitations of Salawat, Istighfar, and Tasbih Fatima toward a goal of 100,000 each, featuring visual progress tracking, daily entry history, and an atelier-inspired light and dark blue tie-dye swirl aesthetic with phone charm visuals."
+version = "1.0.0"
+id = "artifacts/dhikr-tracker"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 24040
+
+[services.development]
+run = "pnpm --filter @workspace/dhikr-tracker run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/dhikr-tracker", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/dhikr-tracker/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "24040"
+BASE_PATH = "/"

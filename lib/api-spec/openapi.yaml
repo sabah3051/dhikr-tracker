@@ -1,0 +1,352 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: API specification for Dhikr Tracker
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: dhikr
+    description: Dhikr recitation tracking operations
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /dhikr/summary:
+    get:
+      operationId: getDhikrSummary
+      tags: [dhikr]
+      summary: Get overall and per-type dhikr progress summary
+      description: Returns totals, percentages toward 100,000 goal, today's counts, streaks, and daily averages for Salawat, Istighfar, and Tasbih Fatima
+      responses:
+        "200":
+          description: Dhikr progress summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DhikrSummary"
+  /dhikr/daily-history:
+    get:
+      operationId: getDailyHistory
+      tags: [dhikr]
+      summary: Get daily aggregated recitation counts
+      description: Returns daily totals broken down by dhikr type over the requested number of recent days
+      parameters:
+        - name: days
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 90
+            default: 14
+      responses:
+        "200":
+          description: Daily history points
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DailyHistoryPoint"
+  /dhikr/entries:
+    get:
+      operationId: listDhikrEntries
+      tags: [dhikr]
+      summary: List dhikr recitation entries
+      description: Returns recorded recitation entries ordered by date and creation time descending
+      parameters:
+        - name: type
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/DhikrType"
+        - name: from
+          in: query
+          required: false
+          description: Start date inclusive (YYYY-MM-DD)
+          schema:
+            type: string
+        - name: to
+          in: query
+          required: false
+          description: End date inclusive (YYYY-MM-DD)
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+      responses:
+        "200":
+          description: List of dhikr entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DhikrEntry"
+    post:
+      operationId: createDhikrEntry
+      tags: [dhikr]
+      summary: Log a new dhikr recitation entry
+      description: Records a recitation count for a specific dhikr type and date
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DhikrEntryInput"
+      responses:
+        "201":
+          description: Created dhikr entry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DhikrEntry"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /dhikr/entries/{id}:
+    patch:
+      operationId: updateDhikrEntry
+      tags: [dhikr]
+      summary: Update an existing dhikr entry
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DhikrEntryUpdate"
+      responses:
+        "200":
+          description: Updated dhikr entry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DhikrEntry"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Entry not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteDhikrEntry
+      tags: [dhikr]
+      summary: Delete a dhikr entry
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Entry deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeleteEntryResponse"
+        "404":
+          description: Entry not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+    DhikrType:
+      type: string
+      enum:
+        - salawat
+        - istighfar
+        - tasbih_fatima
+    DhikrEntry:
+      type: object
+      required:
+        - id
+        - type
+        - count
+        - entryDate
+        - note
+        - createdAt
+      properties:
+        id:
+          type: integer
+        type:
+          $ref: "#/components/schemas/DhikrType"
+        count:
+          type: integer
+          minimum: 1
+        entryDate:
+          type: string
+          description: Date in YYYY-MM-DD format
+        note:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+    DhikrEntryInput:
+      type: object
+      required:
+        - type
+        - count
+        - entryDate
+      properties:
+        type:
+          $ref: "#/components/schemas/DhikrType"
+        count:
+          type: integer
+          minimum: 1
+          maximum: 100000
+        entryDate:
+          type: string
+          description: Date in YYYY-MM-DD format
+        note:
+          type: ["string", "null"]
+    DhikrEntryUpdate:
+      type: object
+      properties:
+        count:
+          type: integer
+          minimum: 1
+          maximum: 100000
+        entryDate:
+          type: string
+          description: Date in YYYY-MM-DD format
+        note:
+          type: ["string", "null"]
+    DeleteEntryResponse:
+      type: object
+      required:
+        - deleted
+        - id
+      properties:
+        deleted:
+          type: boolean
+        id:
+          type: integer
+    DhikrTypeProgress:
+      type: object
+      required:
+        - type
+        - label
+        - total
+        - goal
+        - remaining
+        - percentComplete
+        - todayCount
+        - daysLogged
+        - dailyAverage
+      properties:
+        type:
+          $ref: "#/components/schemas/DhikrType"
+        label:
+          type: string
+        total:
+          type: integer
+        goal:
+          type: integer
+        remaining:
+          type: integer
+        percentComplete:
+          type: number
+        todayCount:
+          type: integer
+        daysLogged:
+          type: integer
+        dailyAverage:
+          type: number
+    DhikrSummary:
+      type: object
+      required:
+        - overallTotal
+        - overallGoal
+        - overallPercentComplete
+        - todayTotal
+        - currentStreak
+        - totalEntries
+        - items
+      properties:
+        overallTotal:
+          type: integer
+        overallGoal:
+          type: integer
+        overallPercentComplete:
+          type: number
+        todayTotal:
+          type: integer
+        currentStreak:
+          type: integer
+        totalEntries:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DhikrTypeProgress"
+    DailyHistoryPoint:
+      type: object
+      required:
+        - date
+        - salawat
+        - istighfar
+        - tasbih_fatima
+        - total
+      properties:
+        date:
+          type: string
+        salawat:
+          type: integer
+        istighfar:
+          type: integer
+        tasbih_fatima:
+          type: integer
+        total:
+          type: integer
